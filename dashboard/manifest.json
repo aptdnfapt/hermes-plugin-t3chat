@@ -1,0 +1,10 @@
+{
+  "name": "hermes-t3activity",
+  "label": "T3 Chat",
+  "version": "0.6.0",
+  "description": "Read-only conversation history for the selected chat.",
+  "tab": {
+    "hidden": true
+  },
+  "api": "plugin_api.py"
+}
