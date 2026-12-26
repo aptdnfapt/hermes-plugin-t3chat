@@ -4,27 +4,21 @@ Read a long Hermes conversation one question at a time. T3 Chat groups each prom
 
 T3 Chat runs in Hermes Desktop and the Webapp. It does not require T3 Sidebar. The plugin ID is `hermes-t3activity`; the view in the chat toolbar is called **T3 Chat**.
 
-## Install with Hermes (recommended)
+## Install from GitHub (recommended)
 
-### From the plugin catalog, once listed
+Install T3 Chat directly from [aptdnfapt/hermes-plugin-t3chat](https://github.com/aptdnfapt/hermes-plugin-t3chat) using the Hermes plugin manager. A Hermes Marketplace listing is planned for later.
 
-T3 Chat is not yet listed. Until the catalog entry is approved, use **Install from Git** below if you have repository access. Once listed, search for **T3 Chat** in [Hermes Marketplace](https://hermesagent.com/marketplace), or run:
+### Terminal
 
 ```sh
-hermes plugins install hermes-t3activity --enable
+hermes plugins install https://github.com/aptdnfapt/hermes-plugin-t3chat.git --enable
 ```
 
-### From GitHub, before catalog approval
+### Hermes Desktop
 
-1. Copy the HTTPS clone URL from the **Code** menu of this GitHub repository.
-2. In Hermes Desktop, open **Capabilities → Plugins → Install from Git** and paste the URL.
+1. Open **Capabilities → Plugins → Install from Git**.
+2. Paste `https://github.com/aptdnfapt/hermes-plugin-t3chat.git`.
 3. Select **Agent plugin** and **Desktop UI**, then enable both for the profile you use.
-
-For a terminal install, replace `OWNER/REPO` with the GitHub repository name, including its owner:
-
-```sh
-hermes plugins install https://github.com/OWNER/REPO.git --enable
-```
 
 After a CLI install, check **Capabilities → Plugins** and turn on the Desktop UI if it is off. If Desktop connects to a remote backend, install the agent plugin on the backend and the Desktop UI on the computer running Desktop. Select **Desktop UI** only if the backend is already installed.
 
@@ -33,7 +27,7 @@ After a CLI install, check **Capabilities → Plugins** and turn on the Desktop 
 Use this instead of a managed install if you want Hermes to read directly from a local checkout. The example is for macOS or Linux with the default profile and UI on the same machine. It uses `HERMES_HOME` when set. If you already have a checkout, start inside it and skip the first two commands.
 
 ```sh
-git clone https://github.com/OWNER/REPO.git t3-chat
+git clone https://github.com/aptdnfapt/hermes-plugin-t3chat.git t3-chat
 cd t3-chat
 ```
 
