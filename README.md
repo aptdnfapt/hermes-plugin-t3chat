@@ -2,7 +2,19 @@
 
 Read a long Hermes conversation one question at a time. T3 Chat groups each prompt with its reply and keeps tool calls folded until you need them. Switch to **Native Chat** without opening another session or moving your history.
 
-T3 Chat runs in Hermes Desktop and the Webapp. It does not require T3 Sidebar. The plugin ID is `hermes-t3activity`; the view in the chat toolbar is called **T3 Chat**.
+T3 Chat runs in Hermes Desktop and the Webapp. The plugin ID is `hermes-t3activity`; the view in the chat toolbar is called **T3 Chat**.
+
+## Native Chat vs. T3 Chat
+
+Use the switch above the composer to change views without leaving the conversation. These Webapp screenshots show the same sample chat. Click either image to see it at full size.
+
+| Native Chat | T3 Chat |
+| --- | --- |
+| [![Native Chat showing the trail comparison and work summary](docs/images/native-chat.png)](docs/images/native-chat.png) | [![T3 Chat grouping prompts with answers and folding three tool calls](docs/images/t3-chat.png)](docs/images/t3-chat.png) |
+
+**Scroll back without losing your place.** T3 Chat loads older exchanges in pages and keeps the passage you’re reading in view as earlier messages load above it. You can scroll quickly through a long thread without being pulled back to the newest reply. When you’re ready to catch up, select **Jump to latest**.
+
+**Read the answer first.** In the example above, three tool calls fit on one line. Expand the count to inspect the steps, then open an individual call for its input and result. Leave it folded if you just want the recommendation.
 
 ## Install from GitHub (recommended)
 
