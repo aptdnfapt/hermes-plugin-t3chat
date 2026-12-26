@@ -4,17 +4,23 @@ Read a long Hermes conversation one question at a time. T3 Chat groups each prom
 
 T3 Chat runs in Hermes Desktop and the Webapp. The plugin ID is `hermes-t3activity`; the view in the chat toolbar is called **T3 Chat**.
 
+## Why use T3 Chat?
+
+If you’ve ever scrolled back in Native Chat and had the thread jump up or down just as you found the answer you wanted, T3 Chat is built for that moment.
+
+**Scroll quickly without losing your place.** T3 Chat shows the latest exchanges first, then loads older messages in batches in the background. As earlier replies appear above you, it keeps the passage you’re reading in view. Select **Jump to latest** when you’re ready to catch up.
+
+**Skip the tool output until you need it.** The reader loads prompts and replies first. Expand a tool count to fetch the list of calls, then open a call to load its input and result. A long run of tools can take up just one line in the conversation.
+
+**The trade-off is opening time.** T3 Chat is a plugin with its own history request, so it can take a little longer to open than Native Chat. Use the **Native Chat** and **T3 Chat** buttons at the top of the conversation to switch views without leaving the chat.
+
 ## Native Chat vs. T3 Chat
 
-Use the switch above the composer to change views without leaving the conversation. These Webapp screenshots show the same sample chat. Click either image to see it at full size.
+These Webapp screenshots show the same conversation. In T3 Chat, look for **3 tool calls** just above the final reply. Click either image to see it at full size.
 
 | Native Chat | T3 Chat |
 | --- | --- |
 | [![Native Chat showing the trail comparison and work summary](docs/images/native-chat.png)](docs/images/native-chat.png) | [![T3 Chat grouping prompts with answers and folding three tool calls](docs/images/t3-chat.png)](docs/images/t3-chat.png) |
-
-**Scroll back without losing your place.** T3 Chat loads older exchanges in pages and keeps the passage you’re reading in view as earlier messages load above it. You can scroll quickly through a long thread without being pulled back to the newest reply. When you’re ready to catch up, select **Jump to latest**.
-
-**Read the answer first.** In the example above, three tool calls fit on one line. Expand the count to inspect the steps, then open an individual call for its input and result. Leave it folded if you just want the recommendation.
 
 ## Install from GitHub (recommended)
 
