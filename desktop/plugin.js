@@ -34,10 +34,16 @@ const skin = `
 .tc-answer {margin:8px 0;display:flow-root;max-width:100%}
 .tc-prompt {position:sticky;top:0;z-index:3;display:flow-root;background:var(--ui-chat-surface-background);padding-top:4px;overflow-anchor:none}
 .tc-prompt .tc-ask {margin-bottom:6px;box-sizing:border-box}
-.tc-prompt[data-open=false] .tc-ask {max-height:calc(3lh + 20px);overflow:hidden}
-.tc-prompt[data-open=true] {position:relative}
-.tc-prompt .tc-btn {position:absolute;right:0;bottom:6px;width:44px;height:44px;justify-content:center;background:var(--ui-chat-surface-background)}
-.tc-prompt:has(button.tc-toggle) .tc-ask {padding-right:48px}
+.tc-prompt .tc-ask {max-height:calc(4lh + 20px);overflow:hidden}
+.tc-prompt[data-clamped=true] .tc-ask {mask-image:linear-gradient(to bottom,black 55%,transparent);cursor:pointer}
+.tc-prompt[data-expanded=true] {position:relative}
+.tc-prompt[data-expanded=true] .tc-ask {max-height:none;cursor:pointer}
+.tc-prompt:focus-visible {outline:2px solid var(--ui-accent)}
+@media(max-width:639.98px){
+  .tc-prompt .tc-ask {max-height:calc(1lh + 20px)}
+  .tc-prompt[data-clamped=true] .tc-ask {mask-image:linear-gradient(to right,black calc(100% - 3rem),transparent)}
+  .tc-prompt[data-clamped=true] .tc-ask:dir(rtl) {mask-image:linear-gradient(to left,black calc(100% - 3rem),transparent)}
+}
 .tc-feed [data-slot=aui_markdown-image] {display:block;max-width:100%;isolation:isolate;overflow:clip}
 .tc-feed .aui-md [data-slot=aui_markdown-image] img {margin:0!important;display:block;max-width:100%;max-height:100%;object-fit:contain}
 .tc-assets {margin:4px 0 12px auto;max-width:min(100%,380px);width:fit-content}
@@ -109,9 +115,15 @@ function PinnedPrompt({text,pending=false}) {
     obs.observe(el);return ()=>obs.disconnect()
   },[open,text])
   if(!text)return null
-  return h('div',{ref:node,className:'tc-prompt','data-open':open,'data-tc-send':pending?'pending':undefined},h(Rich,{text,user:true}),
-    long&&button(null,()=>expand(!open),'arrow',{className:'tc-btn tc-toggle','aria-expanded':open,
-      'aria-label':open?'Collapse question':'Expand question'}))
+  const toggle=e=>{
+    if(e.target.closest('a,button,input,video')||window.getSelection()?.toString())return
+    expand(value=>!value)
+  }
+  return h('div',{ref:node,className:'tc-prompt','data-clamped':long&&!open,'data-expanded':open,
+    'data-tc-send':pending?'pending':undefined,...(long?{role:'button',tabIndex:0,'aria-expanded':open,
+      title:open?'Collapse question':'Show full question',onClick:toggle,onKeyDown:e=>{
+        if(e.target===e.currentTarget&&(e.key==='Enter'||e.key===' ')){e.preventDefault();expand(value=>!value)}
+      }}:{})},h(Rich,{text,user:true}))
 }
 function Prompt({text,download}) {
   const files=[],lines=text.split('\n')
@@ -231,7 +243,7 @@ function PromptActions({turn,act}){
     button(null,e=>act(e.currentTarget,turn,'restore'),'restore',{title:'Restore checkpoint and rerun…','aria-label':'Restore checkpoint'}))
 }
 const Exchange=memo(function Exchange({t,read,download,act,children}){
-  return h('article',{className:'tc-exchange','data-turn':t.id},
+  return h('article',{className:'tc-exchange','data-turn':t.id,'data-prompt-id':t.promptId},
     t.kind==='loop'?h('div',{className:'tc-command tc-prose'},t.ask):
     t.kind==='steer'?h('div',{className:'tc-ask tc-prose'},h('small',null,'Steered'),t.ask):
     t.ask&&h(Prompt,{text:t.ask,download}),
@@ -345,6 +357,31 @@ function threadRows(turns,count,extras,read,download,act,liveRow){
   const inside=visible.length&&!tail.length&&liveRow
   return [...visible.flatMap(t=>[h(Exchange,{key:t.id,t,read,download,act},inside&&t===visible.at(-1)?liveRow:null),
     ...(groups.get(t.id)||[])]),...tail,!inside&&liveRow]
+}
+// Match the stored user row rather than comparing scroll percentages: the
+// two views have different heights and may have loaded different pages.
+function readingPoint(box,native,submissions){
+  if(!box)return null
+  if(box.scrollHeight-box.clientHeight-box.scrollTop<=3)return {bottom:true}
+  const rect=box.getBoundingClientRect(),mark=rect.top+rect.height*.4
+  const groups=box.querySelectorAll(native?'[data-slot=aui_message-group]':'.tc-exchange[data-prompt-id]')
+  let best=null,distance=Infinity
+  for(const group of groups){
+    const r=group.getBoundingClientRect()
+    if(r.bottom<=rect.top||r.top>=rect.bottom)continue
+    const d=Math.max(0,r.top-mark,mark-r.bottom)
+    if(d>=distance)continue
+    const key=native?group.querySelector('[data-slot=aui_user-message-root]')?.dataset.messageId:null
+    const id=native?Number(/^history-synthetic-user-row-(\d+)/.exec(key)?.[1])||[...submissions].find(([,v])=>v===key)?.[0]:Number(group.dataset.promptId)
+    if(!id)continue
+    best={id,offset:r.top-rect.top,progress:(mark-r.top)/Math.max(1,r.height)};distance=d
+  }
+  return best
+}
+function restorePoint(box,group,point){
+  const r=group.getBoundingClientRect(),rect=box.getBoundingClientRect()
+  const offset=point.offset<0&&r.height>rect.height ? rect.height*.4-r.height*point.progress : point.offset
+  box.scrollTop+=r.top-rect.top-offset
 }
 function Reader({ctx,sid,runtime,profile,connection,busy,top}) {
   const key=JSON.stringify([connection,profile,sid])
@@ -512,22 +549,55 @@ function Reader({ctx,sid,runtime,profile,connection,busy,top}) {
     return ()=>{obs.disconnect();cancelAnimationFrame(frame)}
   },[sid,runtime])
   function bottom(){
-    direction.current=0;follow.current=true;setAway(false)
+    transfer.current=null;direction.current=0;follow.current=true;setAway(false)
     const box=feed.current
     if(box){box.scrollTop=box.scrollHeight;position.current=box.scrollTop}
   }
+  const transfer=useRef(null)
+  const nativeBox=()=>shell.current?.closest('[data-chat-surface]')?.querySelector('[data-slot=composer-bounds] [data-slot=aui_thread-viewport]')
   function choose(value){
     if(enabled===value)return
     pendingAction.current=null;inform('')
+    const point=readingPoint(value?nativeBox():feed.current,value,submissions.current)
+    transfer.current=point?{...point,toReader:value,until:Date.now()+12000}:null
+    if(value&&point){follow.current=!!point.bottom;setAway(!point.bottom);direction.current=0}
     preference=value
     try{ctx.storage.set(pref,value)}catch{}
     if(viewMode(ctx)==='last')modeListeners.forEach(fn=>fn())
     if(!value&&feed.current)position.current=feed.current.scrollTop
     fail(null);paint(null);scroll.current=null;enable(value)
   }
+  useLayoutEffect(()=>{
+    const point=transfer.current
+    if(!point||point.toReader!==enabled||protectedUI)return
+    const box=enabled?feed.current:nativeBox()
+    if(error||Date.now()>point.until){transfer.current=null;return}
+    if(!box||enabled&&!show)return
+    if(point.bottom){box.scrollTop=box.scrollHeight;transfer.current=null;return}
+    if(!enabled){
+      const id=submissions.current.get(point.id)||`history-synthetic-user-row-${point.id}`
+      const group=box.querySelector(`[data-message-id="${globalThis.CSS.escape(id)}"]`)?.closest('[data-slot=aui_message-group]')
+      if(group)restorePoint(box,group,point)
+      transfer.current=null;return
+    }
+    const index=turns.findIndex(t=>t.promptId===point.id)
+    if(index<0){
+      if(history.current.more&&turns.length&&turns[0].id>point.id){
+        const frame=requestAnimationFrame(()=>{if(transfer.current===point)request.current?.(true)})
+        return ()=>cancelAnimationFrame(frame)
+      }
+      transfer.current=null;return
+    }
+    const needed=Math.min(turns.length,turns.length-index+3)
+    if(count<needed){setCount(needed);return}
+    const group=page.current?.querySelector(`[data-prompt-id="${point.id}"]`)
+    if(!group)return
+    transfer.current=null;follow.current=false;scroll.current=null
+    restorePoint(box,group,point);position.current=box.scrollTop;rememberLine()
+  },[enabled,show,protectedUI,turns,count,error])
   function intent(delta){
     if(!delta)return
-    direction.current=Math.sign(delta)
+    transfer.current=null;direction.current=Math.sign(delta)
     if(delta<0&&feed.current?.scrollTop>0){follow.current=false;setAway(true);rememberLine()}
   }
   // Remember a visible block in document coordinates. Scrolling changes its
@@ -544,7 +614,7 @@ function Reader({ctx,sid,runtime,profile,connection,busy,top}) {
   }
   function align(){
     const box=feed.current,line=scroll.current
-    if(!box||!show)return
+    if(!box||!show||transfer.current?.toReader)return
     // A compositor scroll may arrive before the wheel/touch callback.
     if(follow.current&&box.scrollTop<position.current-1&&box.scrollHeight-box.clientHeight-box.scrollTop>1){
       follow.current=false;setAway(true)
@@ -560,7 +630,7 @@ function Reader({ctx,sid,runtime,profile,connection,busy,top}) {
   useLayoutEffect(()=>{
     if(!show)return
     const box=feed.current
-    box.scrollTop=follow.current?box.scrollHeight:position.current
+    if(!transfer.current?.toReader)box.scrollTop=follow.current?box.scrollHeight:position.current
     position.current=box.scrollTop;rememberLine()
     const obs=new ResizeObserver(align)
     obs.observe(box);obs.observe(page.current)
