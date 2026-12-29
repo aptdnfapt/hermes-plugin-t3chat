@@ -1,18 +1,23 @@
 # T3 Chat
 
-Read a long Hermes conversation one question at a time. T3 Chat groups each prompt with its reply and keeps tool calls folded until you need them. Switch to **Native Chat** without opening another session or moving your history.
-
-T3 Chat runs in Hermes Desktop and the Webapp. The plugin ID is `hermes-t3activity`; the view in the chat toolbar is called **T3 Chat**.
+T3 Chat is an independent plugin for **Hermes Desktop and the Hermes Webapp**. It’s not affiliated with [T3 Chat](https://t3.chat/). You don’t need to install that app or create an account there to use this plugin.
 
 ## Why use T3 Chat?
 
-If you’ve ever scrolled back in Native Chat and had the thread jump up or down just as you found the answer you wanted, T3 Chat is built for that moment.
+- **Less scrollback glitchiness.** As older messages load, T3 Chat keeps the passage you’re reading in view instead of jumping up or down.
+- **Find your own prompts faster.** Prompt Focus shows your full questions and reduces long AI replies to short, faded previews.
+- **See details on demand.** Expand a tool count to see the calls, then open one to read its input and result.
+- **Switch views without losing your place.** T3 Chat can take a little longer to open because it loads history separately. Switch back to Native Chat at any time in the same conversation.
 
-**Scroll quickly without losing your place.** T3 Chat shows the latest exchanges first, then loads older messages in batches in the background. As earlier replies appear above you, it keeps the passage you’re reading in view. Select **Jump to latest** when you’re ready to catch up.
+## Prompt Focus
 
-**Skip the tool output until you need it.** The reader loads prompts and replies first. Expand a tool count to fetch the list of calls, then open a call to load its input and result. A long run of tools can take up just one line in the conversation.
+Looking for something you wrote several replies ago? In the example below, you can spot the question about the bike route without scrolling through every trail recommendation.
 
-**The trade-off is opening time.** T3 Chat is a plugin with its own history request, so it can take a little longer to open than Native Chat. Use the **Native Chat** and **T3 Chat** buttons at the top of the conversation to switch views without leaving the chat.
+[![Prompt Focus showing six complete hiking questions with short, faded AI replies and the toolbar above them](docs/images/prompt-focus.png)](docs/images/prompt-focus.png)
+
+1. In **T3 Chat**, select the speech bubble to the left of **Native Chat**. Your prompts expand, attached images stay with them, and AI replies collapse.
+2. Scroll to the prompt you want. Tap a reply preview to read it from the beginning, then select **Collapse reply** to fold it again.
+3. Turn **Prompt Focus** off to read the full conversation at that point, or select the down arrow to **Jump to latest**.
 
 ## Native Chat vs. T3 Chat
 
@@ -38,7 +43,8 @@ hermes plugins install https://github.com/aptdnfapt/hermes-plugin-t3chat.git --e
 2. Paste `https://github.com/aptdnfapt/hermes-plugin-t3chat.git`.
 3. Select **Agent plugin** and **Desktop UI**, then enable both for the profile you use.
 
-After a CLI install, check **Capabilities → Plugins** and turn on the Desktop UI if it is off. If Desktop connects to a remote backend, install the agent plugin on the backend and the Desktop UI on the computer running Desktop. Select **Desktop UI** only if the backend is already installed.
+- **CLI install:** Check **Capabilities → Plugins** and enable the Desktop UI if it’s off. The plugin ID is `hermes-t3activity`.
+- **Remote backend:** Install the agent plugin on the server and the Desktop UI on the computer running Desktop. Select **Desktop UI** only if the backend is already installed.
 
 ## Alternative: clone and link a checkout
 
