@@ -83,6 +83,19 @@ html[data-tc-first] [data-chat-surface][data-session-anchor=workspace][data-comp
   animation:tc-wait-for-reader 1ms step-end 8s 1 backwards
 }
 
+.tc-tabs .tc-focus {justify-content:center;width:40px;padding:0;color:var(--ui-text-secondary)}
+.tc-tabs .tc-focus[aria-pressed=true] {color:var(--ui-accent);background:color-mix(in srgb,var(--ui-accent) 14%,transparent)}
+@container (max-width:360px){.tc-tabs .tc-btn:not(.tc-focus,.tc-latest) svg{display:none}.tc-tabs .tc-btn{padding-inline:6px}}
+@container (max-width:315px){.tc-tabs .tc-focus svg,.tc-tabs .tc-latest svg{display:block}}
+@container (max-width:245px){.tc-tabs .tc-btn:not(.tc-focus,.tc-latest) svg{display:block}}
+.tc-feed[data-focus=true] .tc-prompt {position:relative;top:auto;background:none}
+.tc-feed[data-focus=true] .tc-prompt .tc-ask {max-height:none;overflow:visible;mask-image:none;cursor:auto;max-width:100%}
+.tc-feed[data-focus=true] .tc-exchange {padding-bottom:8px}
+.tc-feed[data-focus=true] .tc-actions {display:none}
+.tc-brief {display:flex;align-items:flex-start;gap:9px;padding:9px 10px;min-height:44px;width:100%;font:inherit;font-size:.97em;line-height:1.45;text-align:start;border:0;border-radius:10px;background:none;color:var(--ui-text-secondary);cursor:pointer}
+.tc-brief:hover,.tc-brief:focus-visible {background:color-mix(in srgb,var(--ui-text-primary) 5%,transparent)}
+.tc-brief span {flex:1;min-width:0;overflow-wrap:anywhere;max-height:2.9em;overflow:hidden;mask-image:linear-gradient(to bottom,black 65%,transparent)}
+.tc-brief svg {flex:none;width:16px;height:20px}
 .tc-feed[data-visible=no] {visibility:hidden!important;pointer-events:none!important}
 .tc-actions {display:flex;justify-content:flex-end;margin:-8px 0 4px;gap:2px}
 .tc-actions .tc-btn {justify-content:center;padding:6px;width:32px;opacity:.75}
@@ -90,7 +103,7 @@ html[data-tc-first] [data-chat-surface][data-session-anchor=workspace][data-comp
 .tc-notice {flex:none;display:flex;align-items:center;justify-content:center;gap:5px;font-size:13px;pointer-events:auto;background:var(--ui-chat-surface-background)}
 @media(max-width:900px),(pointer:coarse){.tc-btn {min-height:44px;min-width:44px;padding-inline:8px}.tc-page {padding-inline:14px}.tc-ask{max-width:95%}.tc-tools{padding-inline-start:8px}}
 `
-const paths={edit:'M4 20l4-1L20 7l-3-3L5 16zM14 7l3 3',restore:'M3 4v6h6M3 10a9 9 0 1 1 2 8M12 7v5l3 2',native:'M3 4h18v12H9l-6 4z',reader:'M4 5h16M4 12h11M4 19h16',down:'M12 4v16m-7-7 7 7 7-7',arrow:'M9 5l7 7-7 7',file:'M5 3h9l5 5v13H5zM14 3v6h5M8 13h8M8 17h5'}
+const paths={focus:'M4 4h16v11H9l-5 4zM8 8h8M8 11h5',edit:'M4 20l4-1L20 7l-3-3L5 16zM14 7l3 3',restore:'M3 4v6h6M3 10a9 9 0 1 1 2 8M12 7v5l3 2',native:'M3 4h18v12H9l-6 4z',reader:'M4 5h16M4 12h11M4 19h16',down:'M12 4v16m-7-7 7 7 7-7',arrow:'M9 5l7 7-7 7',file:'M5 3h9l5 5v13H5zM14 3v6h5M8 13h8M8 17h5'}
 function button(label,onClick,icon='arrow',extra={}) {
   return h('button',{type:'button',className:'tc-btn',onClick,...extra},
     h('svg',{viewBox:'0 0 24 24','aria-hidden':true,fill:'none',stroke:'currentColor',strokeWidth:1.8,strokeLinecap:'round',strokeLinejoin:'round'},h('path',{d:paths[icon]})),label)
@@ -106,26 +119,26 @@ const Rich=memo(function Rich({text,user=false}) {
     h(TextFallback,{text},h(MessageTextContent,{text,media:!user})))
 })
 // Hermes stores uploaded files on leading lines, and image refs after the caption.
-function PinnedPrompt({text,pending=false}) {
+function PinnedPrompt({text,pending=false,focus=false}) {
   const node=useRef(null),[long,measure]=useState(false),[open,expand]=useState(false)
   useLayoutEffect(()=>{
     const el=node.current?.firstElementChild
-    if(!el||open)return
+    if(!el||open||focus)return
     const obs=new ResizeObserver(()=>measure(el.scrollHeight>el.clientHeight+1))
     obs.observe(el);return ()=>obs.disconnect()
-  },[open,text])
+  },[open,text,focus])
   if(!text)return null
   const toggle=e=>{
     if(e.target.closest('a,button,input,video')||window.getSelection()?.toString())return
     expand(value=>!value)
   }
   return h('div',{ref:node,className:'tc-prompt','data-clamped':long&&!open,'data-expanded':open,
-    'data-tc-send':pending?'pending':undefined,...(long?{role:'button',tabIndex:0,'aria-expanded':open,
+    'data-tc-send':pending?'pending':undefined,...(long&&!focus?{role:'button',tabIndex:0,'aria-expanded':open,
       title:open?'Collapse question':'Show full question',onClick:toggle,onKeyDown:e=>{
         if(e.target===e.currentTarget&&(e.key==='Enter'||e.key===' ')){e.preventDefault();expand(value=>!value)}
       }}:{})},h(Rich,{text,user:true}))
 }
-function Prompt({text,download}) {
+function Prompt({text,download,focus}) {
   const files=[],lines=text.split('\n')
   const ref=/^@(image|file|folder):(?:"([^"\n]+)"|'([^'\n]+)'|`([^`\n]+)`|(\S+))\s*$/
   function peel(index,types) {
@@ -150,7 +163,7 @@ function Prompt({text,download}) {
   const imageCount=images.length+files.filter(file=>file.type==='image').length
   if(!imageCount||placeholders.length!==imageCount)lines.push(...suffix)
   files.push(...images)
-  return h(Fragment,null,h(PinnedPrompt,{text:lines.join('\n').trim()}),files.map(({path,type},i)=>{
+  return h(Fragment,null,h(PinnedPrompt,{focus,text:lines.join('\n').trim()}),files.map(({path,type},i)=>{
     const name=path.split(/[\\/]/).pop()||path
     const image=type==='image'||/\.(?:png|jpe?g|webp|gif|avif|mp4|webm|mov|wav|mp3|ogg)$/i.test(path)
     return h('div',{className:'tc-assets',key:i},image&&!path.includes('"')?
@@ -242,16 +255,29 @@ function PromptActions({turn,act}){
     button(null,e=>act(e.currentTarget,turn,'edit'),'edit',{title:'Edit message','aria-label':'Edit message'}),
     button(null,e=>act(e.currentTarget,turn,'restore'),'restore',{title:'Restore checkpoint and rerun…','aria-label':'Restore checkpoint'}))
 }
-const Exchange=memo(function Exchange({t,read,download,act,children}){
+// A short plain-text preview keeps rich content and tool details out of the browsing layout.
+function FocusReply({text,tools,children}){
+  const [open,setOpen]=useState(false)
+  const preview=text?.slice(0,420)
+    .replace(/!?\[([^\]]+)\]\([^)]+\)/g,'$1').replace(/^(?:#{1,6}|>|[-+*])\s+/gm,'')
+    .replace(/(\*\*|__|~~|`)(.+?)\1/g,'$2').replace(/\s+/g,' ').trim()
+  if(!preview&&!tools)return null
+  return h(Fragment,null,button(h('span',{dir:'auto'},open?'Collapse reply':preview||`${tools} tool calls`),
+    ()=>setOpen(v=>!v),'arrow',{className:'tc-btn tc-brief','aria-expanded':open,'aria-label':open?'Collapse reply':'Show full reply'}),open&&children)
+}
+const Exchange=memo(function Exchange({t,read,download,act,children,focus}){
+  const answer=t.answers.at(-1)
+  const reply=h(Fragment,null,h(Work,{t,read}),h(Rich,{text:answer}))
   return h('article',{className:'tc-exchange','data-turn':t.id,'data-prompt-id':t.promptId},
     t.kind==='loop'?h('div',{className:'tc-command tc-prose'},t.ask):
     t.kind==='steer'?h('div',{className:'tc-ask tc-prose'},h('small',null,'Steered'),t.ask):
-    t.ask&&h(Prompt,{text:t.ask,download}),
+    t.ask&&h(Prompt,{text:t.ask,download,focus}),
     h(PromptActions,{turn:t,act}),
-    h(Work,{t,read}),h(Rich,{text:t.answers.at(-1)}),children)
+    focus?h(FocusReply,{text:answer,tools:t.tools},reply):reply,children)
 })
-function Live({steps,text,busy}){
+function Live({steps,text,busy,focus}){
   const count=steps.filter(x=>x.live).length
+  if(focus)return h(FocusReply,{text:text||(busy?'Working…':'Finished'),tools:count},h(Live,{steps,text,busy}))
   const summary=`${count} tool call${count===1?'':'s'}`
   return h('div',null,h('div',{className:'tc-work'},count?
     h(Fold,{label:busy?progress(summary):`Finished · ${summary}`},h(Steps,{items:steps})):
@@ -334,14 +360,14 @@ function readExtras(surface){
   }
   return out
 }
-function extrasRow(row){
+function extrasRow(row,focus){
   if(row.kind==='command')return h('div',{key:row.id,className:'tc-command'},
     row.label&&h('strong',null,row.label),h('div',{className:'tc-prose'},row.text))
-  if(row.kind==='pending')return h(PinnedPrompt,{key:row.id,text:row.text,pending:true})
+  if(row.kind==='pending')return h(PinnedPrompt,{key:row.id,text:row.text,pending:true,focus})
   return h('div',{key:row.id,className:'tc-ask tc-prose','data-tc-send':row.kind},
     row.kind!=='pending'&&h('small',null,row.kind==='steer'?'Steered':'Queued'),row.text)
 }
-function threadRows(turns,count,extras,read,download,act,liveRow){
+function threadRows(turns,count,extras,read,download,act,focus,liveRow){
   const visible=turns.slice(-count),tail=[],groups=new Map(),used=new Set()
   for(const row of extras){
     const prior=turns.find(t=>t.id===row.prior||t.promptId===row.prior)
@@ -351,11 +377,11 @@ function threadRows(turns,count,extras,read,download,act,liveRow){
     }
     if(row.kind==='command'&&prior){
       if(!groups.has(prior.id))groups.set(prior.id,[])
-      groups.get(prior.id).push(extrasRow(row))
-    }else tail.push(extrasRow(row))
+      groups.get(prior.id).push(extrasRow(row,focus))
+    }else tail.push(extrasRow(row,focus))
   }
   const inside=visible.length&&!tail.length&&liveRow
-  return [...visible.flatMap(t=>[h(Exchange,{key:t.id,t,read,download,act},inside&&t===visible.at(-1)?liveRow:null),
+  return [...visible.flatMap(t=>[h(Exchange,{key:t.id,t,read,download,act,focus},inside&&t===visible.at(-1)?liveRow:null),
     ...(groups.get(t.id)||[])]),...tail,!inside&&liveRow]
 }
 // Match the stored user row rather than comparing scroll percentages: the
@@ -548,6 +574,33 @@ function Reader({ctx,sid,runtime,profile,connection,busy,top}) {
     obs.observe(surface,{childList:true,subtree:true,characterData:true,attributes:true,attributeFilter:['hidden','aria-hidden','open','disabled','type','data-message-id']})
     return ()=>{obs.disconnect();cancelAnimationFrame(frame)}
   },[sid,runtime])
+  const [promptFocus,setPromptFocus]=useState(false)
+  const focusAnchor=useRef(null)
+  function toggleFocus(){
+    const box=feed.current
+    if(!box)return
+    const rect=box.getBoundingClientRect(),line=rect.top+rect.height*.32
+    const articles=page.current.querySelectorAll('article[data-prompt-id]')
+    let target=null
+    for(const item of articles){
+      const r=item.getBoundingClientRect()
+      if(r.bottom<=rect.top)continue
+      if(r.top>=rect.bottom||r.top>line&&target)break
+      target=item
+    }
+    const atEnd=follow.current&&box.scrollHeight-box.clientHeight-box.scrollTop<=2
+    focusAnchor.current={target,offset:target?Math.max(0,target.getBoundingClientRect().top-rect.top):0,atEnd}
+    transfer.current=null;scroll.current=null;direction.current=0
+    setPromptFocus(value=>!value)
+  }
+  useLayoutEffect(()=>{
+    const saved=focusAnchor.current,box=feed.current
+    if(!saved||!box)return
+    focusAnchor.current=null
+    if(saved.atEnd)box.scrollTop=box.scrollHeight
+    else if(saved.target?.isConnected)box.scrollTop+=saved.target.getBoundingClientRect().top-box.getBoundingClientRect().top-saved.offset
+    position.current=box.scrollTop;follow.current=saved.atEnd;setAway(!saved.atEnd);rememberLine()
+  },[promptFocus])
   function bottom(){
     transfer.current=null;direction.current=0;follow.current=true;setAway(false)
     const box=feed.current
@@ -803,6 +856,7 @@ function Reader({ctx,sid,runtime,profile,connection,busy,top}) {
   return h('section',{ref:shell,'data-mode':active&&(show||!error)?'t3':'native',className:'tc-shell',style:{height:Math.max(0,top)+'px'},'aria-label':'Conversation view'},
     !protectedUI&&h('div',{className:'tc-strip'},
       h('div',{className:'tc-tabs',role:'group','aria-label':'Conversation view'},
+        show&&button(null,toggleFocus,'focus',{className:'tc-btn tc-focus',title:promptFocus?'Show full conversation':'Prompt Focus','aria-label':'Prompt Focus','aria-pressed':promptFocus}),
         button('Native Chat',()=>choose(false),'native',{'aria-pressed':!active,'aria-label':'Native Chat'}),
         button(show?'T3 Chat':error?'Retry T3 Chat':active?'Opening…':'T3 Chat',()=>{
           if(error&&!show){fail(null);request.current?.(false)}else if(!enabled)choose(true)
@@ -810,7 +864,7 @@ function Reader({ctx,sid,runtime,profile,connection,busy,top}) {
         show&&away&&button(null,bottom,'down',{className:'tc-btn tc-latest',title:'Jump to latest','aria-label':'Jump to latest'}))),
     active&&!show&&!error&&h('div',{className:'tc-opening',role:'status'},'Opening T3 Chat…'),
     show&&notice&&h('div',{role:'status',className:'tc-notice'},notice,button('Dismiss',()=>{pendingAction.current=null;inform('')})),
-    turns!==null&&h('div',{ref:feed,className:'tc-feed','data-visible':show?'yes':'no',inert:!show,onScroll,tabIndex:0,'aria-label':'T3 conversation',
+    turns!==null&&h('div',{ref:feed,className:'tc-feed','data-focus':promptFocus,'data-visible':show?'yes':'no',inert:!show,onScroll,tabIndex:0,'aria-label':'T3 conversation',
       onWheel:e=>{if(!e.ctrlKey)intent(e.deltaY)},
       onTouchStart:e=>{touch.current=e.touches[0]?.clientY},
       onTouchMove:e=>{const y=e.touches[0]?.clientY;intent(touch.current-y);touch.current=y},
@@ -823,7 +877,7 @@ function Reader({ctx,sid,runtime,profile,connection,busy,top}) {
       h('div',{className:'tc-page',ref:page},
         error&&button('Retry history',()=>request.current?.(error==='older')),
         !turns.length&&!busy&&!live&&h('div',{className:'tc-work'},'No conversation messages yet.'),
-        threadRows(turns,count,extras,read,download,act,(busy||live)&&h(Live,{key:'live',busy,steps:live?.steps||[],text:live?.text})),
+        threadRows(turns,count,extras,read,download,act,promptFocus,(busy||live)&&h(Live,{focus:promptFocus,key:'live',busy,steps:live?.steps||[],text:live?.text})),
         loop&&h('div',{className:'tc-command',role:'status'},loop),
         tick&&h('div',{className:'tc-command tc-prose'},tick))))
 }
