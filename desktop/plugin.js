@@ -139,7 +139,7 @@ function PinnedPrompt({text,pending=false,focus=false}) {
       }}:{})},h(Rich,{text,user:true}))
 }
 function Prompt({text,download,focus}) {
-  const files=[],lines=text.split('\n')
+  const files=[],lines=text.split(/\r?\n/)
   const ref=/^@(image|file|folder):(?:"([^"\n]+)"|'([^'\n]+)'|`([^`\n]+)`|(\S+))\s*$/
   function peel(index,types) {
     const m=ref.exec(lines.at(index)||'');if(!m||!types.includes(m[1]))return false
@@ -147,7 +147,9 @@ function Prompt({text,download,focus}) {
     if(!path||/[\x00-\x1f]/.test(path)||/^\w+:\/\//.test(path))return false
     files.push({path,type:m[1]});lines.splice(index,1);return true
   }
-  while(peel(0,['file','folder','image'])){}
+  while(peel(0,['file','folder','image'])){
+    while(lines[0]==='')lines.shift()
+  }
   const suffix=[]
   while(['[image]','[screenshot]',''].includes(lines.at(-1)))suffix.unshift(lines.pop())
   const images=[]
@@ -158,7 +160,12 @@ function Prompt({text,download,focus}) {
     lines.splice(-hints.length)
     for(const hint of hints)images.unshift({type:'image',path:hint[1]})
   }
-  while(peel(-1,['image']))images.unshift(files.pop())
+  // Attachment lines belong to the prompt, including image-only messages
+  // and multiple uploads separated by blank lines.
+  while(peel(-1,['image'])){
+    images.unshift(files.pop())
+    while(lines.at(-1)==='')lines.pop()
+  }
   const placeholders=suffix.filter(Boolean)
   const imageCount=images.length+files.filter(file=>file.type==='image').length
   if(!imageCount||placeholders.length!==imageCount)lines.push(...suffix)
@@ -256,16 +263,20 @@ function PromptActions({turn,act}){
     button(null,e=>act(e.currentTarget,turn,'restore'),'restore',{title:'Restore checkpoint and rerun…','aria-label':'Restore checkpoint'}))
 }
 // A short plain-text preview keeps rich content and tool details out of the browsing layout.
-function FocusReply({text,tools,children}){
+function FocusReply({text,tools,children,onExpand}){
+  const trigger=useRef(null)
   const [open,setOpen]=useState(false)
+  useLayoutEffect(()=>{
+    if(open&&trigger.current)onExpand(trigger.current)
+  },[open,onExpand])
   const preview=text?.slice(0,420)
     .replace(/!?\[([^\]]+)\]\([^)]+\)/g,'$1').replace(/^(?:#{1,6}|>|[-+*])\s+/gm,'')
     .replace(/(\*\*|__|~~|`)(.+?)\1/g,'$2').replace(/\s+/g,' ').trim()
   if(!preview&&!tools)return null
   return h(Fragment,null,button(h('span',{dir:'auto'},open?'Collapse reply':preview||`${tools} tool calls`),
-    ()=>setOpen(v=>!v),'arrow',{className:'tc-btn tc-brief','aria-expanded':open,'aria-label':open?'Collapse reply':'Show full reply'}),open&&children)
+    ()=>setOpen(v=>!v),'arrow',{ref:trigger,className:'tc-btn tc-brief','aria-expanded':open,'aria-label':open?'Collapse reply':'Show full reply'}),open&&children)
 }
-const Exchange=memo(function Exchange({t,read,download,act,children,focus}){
+const Exchange=memo(function Exchange({t,read,download,act,children,focus,onExpand}){
   const answer=t.answers.at(-1)
   const reply=h(Fragment,null,h(Work,{t,read}),h(Rich,{text:answer}))
   return h('article',{className:'tc-exchange','data-turn':t.id,'data-prompt-id':t.promptId},
@@ -273,11 +284,11 @@ const Exchange=memo(function Exchange({t,read,download,act,children,focus}){
     t.kind==='steer'?h('div',{className:'tc-ask tc-prose'},h('small',null,'Steered'),t.ask):
     t.ask&&h(Prompt,{text:t.ask,download,focus}),
     h(PromptActions,{turn:t,act}),
-    focus?h(FocusReply,{text:answer,tools:t.tools},reply):reply,children)
+    focus?h(FocusReply,{text:answer,tools:t.tools,onExpand},reply):reply,children)
 })
-function Live({steps,text,busy,focus}){
+function Live({steps,text,busy,focus,onExpand}){
   const count=steps.filter(x=>x.live).length
-  if(focus)return h(FocusReply,{text:text||(busy?'Working…':'Finished'),tools:count},h(Live,{steps,text,busy}))
+  if(focus)return h(FocusReply,{onExpand,text:text||(busy?'Working…':'Finished'),tools:count},h(Live,{steps,text,busy}))
   const summary=`${count} tool call${count===1?'':'s'}`
   return h('div',null,h('div',{className:'tc-work'},count?
     h(Fold,{label:busy?progress(summary):`Finished · ${summary}`},h(Steps,{items:steps})):
@@ -367,7 +378,7 @@ function extrasRow(row,focus){
   return h('div',{key:row.id,className:'tc-ask tc-prose','data-tc-send':row.kind},
     row.kind!=='pending'&&h('small',null,row.kind==='steer'?'Steered':'Queued'),row.text)
 }
-function threadRows(turns,count,extras,read,download,act,focus,liveRow){
+function threadRows(turns,count,extras,read,download,act,focus,onExpand,liveRow){
   const visible=turns.slice(-count),tail=[],groups=new Map(),used=new Set()
   for(const row of extras){
     const prior=turns.find(t=>t.id===row.prior||t.promptId===row.prior)
@@ -381,7 +392,7 @@ function threadRows(turns,count,extras,read,download,act,focus,liveRow){
     }else tail.push(extrasRow(row,focus))
   }
   const inside=visible.length&&!tail.length&&liveRow
-  return [...visible.flatMap(t=>[h(Exchange,{key:t.id,t,read,download,act,focus},inside&&t===visible.at(-1)?liveRow:null),
+  return [...visible.flatMap(t=>[h(Exchange,{key:t.id,t,read,download,act,focus,onExpand},inside&&t===visible.at(-1)?liveRow:null),
     ...(groups.get(t.id)||[])]),...tail,!inside&&liveRow]
 }
 // Match the stored user row rather than comparing scroll percentages: the
@@ -576,6 +587,18 @@ function Reader({ctx,sid,runtime,profile,connection,busy,top}) {
   },[sid,runtime])
   const [promptFocus,setPromptFocus]=useState(false)
   const focusAnchor=useRef(null)
+  // Expanding is a reading action, not new output. Anchor the control before
+  // the resize observer can follow the enlarged reply to its last line.
+  const openReply=useCallback(node=>{
+    const box=feed.current
+    if(!box?.contains(node))return
+    transfer.current=null;direction.current=0;follow.current=false
+    const y=node.getBoundingClientRect().top-box.getBoundingClientRect().top+box.scrollTop
+    scroll.current={node,y}
+    box.scrollTop=Math.max(0,y-8)
+    position.current=box.scrollTop
+    setAway(box.scrollHeight-box.clientHeight-box.scrollTop>1)
+  },[])
   function toggleFocus(){
     const box=feed.current
     if(!box)return
@@ -877,7 +900,7 @@ function Reader({ctx,sid,runtime,profile,connection,busy,top}) {
       h('div',{className:'tc-page',ref:page},
         error&&button('Retry history',()=>request.current?.(error==='older')),
         !turns.length&&!busy&&!live&&h('div',{className:'tc-work'},'No conversation messages yet.'),
-        threadRows(turns,count,extras,read,download,act,promptFocus,(busy||live)&&h(Live,{focus:promptFocus,key:'live',busy,steps:live?.steps||[],text:live?.text})),
+        threadRows(turns,count,extras,read,download,act,promptFocus,openReply,(busy||live)&&h(Live,{focus:promptFocus,onExpand:openReply,key:'live',busy,steps:live?.steps||[],text:live?.text})),
         loop&&h('div',{className:'tc-command',role:'status'},loop),
         tick&&h('div',{className:'tc-command tc-prose'},tick))))
 }
